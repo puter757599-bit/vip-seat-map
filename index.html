@@ -3,7 +3,13 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>教育事務年終檢討會 簽到暨座位表</title>
+  <title>教育精進會議｜教育事務年終檢討會 簽到暨座位表</title>
+  <meta name="description" content="教育精進會議貴賓雲端報到系統，掃描 QR Code 輸入姓名即可完成簽到，並啟動紅色動態路線圖自動引導至專屬席次。" />
+  <!-- Open Graph 社交平台 (LINE / Facebook) 分享預覽設定 -->
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="教育精進會議" />
+  <meta property="og:title" content="教育精進會議 · 教育事務年終檢討會 簽到暨座位表" />
+  <meta property="og:description" content="📲 貴賓雲端簽到與座位動態導航系統，輸入姓名完成簽到後立即啟動紅色路線引導至專屬桌次。" />
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- Google Fonts: Zen Maru Gothic (圓體) & Noto Sans TC -->
@@ -144,7 +150,7 @@
           </svg>
         </div>
         <div>
-          <p class="text-[11px] font-bold tracking-[0.2em] text-gold-400 uppercase">VIP CHECK-IN &amp; SEAT NAVIGATION</p>
+          <p class="text-[11px] font-bold tracking-[0.15em] text-gold-400">教育精進會議 · VIP CHECK-IN</p>
           <h1 class="text-lg sm:text-xl font-black text-white tracking-wide">教育事務年終檢討會 簽到暨座位表</h1>
         </div>
       </div>
@@ -184,7 +190,7 @@
       <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 mb-4">
         <div>
           <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-gold-500/20 border border-gold-400/40 text-gold-300 text-xs font-bold mb-1.5">
-            <span>📲 掃描 QR Code 報到入口</span>
+            <span>📲 教育精進會議 · 掃描 QR Code 報到入口</span>
           </div>
           <h2 class="text-xl sm:text-2xl font-black text-gold-bright tracking-wide">請輸入貴賓姓名完成簽到並啟動導航</h2>
         </div>
@@ -487,7 +493,7 @@
       <div class="px-5 py-4 bg-obsidian-900 border-b border-gold-400/40 flex flex-wrap items-center justify-between gap-3">
         <div>
           <div class="flex items-center gap-2">
-            <h3 class="font-black text-lg sm:text-xl text-gold-300">貴賓即時簽到表總覽</h3>
+            <h3 class="font-black text-lg sm:text-xl text-gold-300">教育精進會議 · 貴賓即時簽到表總覽</h3>
             <span id="sheetSyncBadge" class="px-2.5 py-0.5 rounded-full text-[11px] font-black bg-amber-400/20 text-amber-300 border border-amber-400/40">本機儲存</span>
           </div>
           <p class="text-xs font-bold text-gray-300 mt-1">
@@ -623,7 +629,7 @@
 
       <div class="p-6 space-y-4">
         <div>
-          <p id="qrGuestOrg" class="text-xs font-bold text-gold-400">教育事務年終檢討會 · 接待處統一報到</p>
+          <p id="qrGuestOrg" class="text-xs font-bold text-gold-400">教育精進會議 · 接待處統一報到</p>
           <h4 id="qrGuestName" class="text-2xl font-black text-white mt-0.5">教育事務年終檢討會 簽到暨座位表</h4>
           <span id="qrGuestTableTag" class="inline-block mt-1.5 px-3 py-1 rounded-full text-xs font-black bg-gold-500 text-black">
             掃碼後輸入姓名即可完成簽到
@@ -936,7 +942,6 @@
         const res = await fetch(apiUrl, { method: 'GET', cache: 'no-store' });
         const json = await res.json();
         if (json && json.status === 'ok' && json.records) {
-          // 以雲端試算表為唯一準確來源覆蓋，確保雲端刪除後本機也會同步移除
           checkInMap = { ...json.records };
           saveCheckInRecords();
           updateCloudIndicatorUI('connected');
@@ -974,7 +979,6 @@
       saveCheckInRecords();
       deleteCheckInFromCloud(guestId);
 
-      // 若當前畫面正顯示這位貴賓，自動收起歓迎卡並清除網址參數
       if (currentSelectedGuest && currentSelectedGuest.id === guestId) {
         document.getElementById('welcomeCard').classList.add('hidden');
         document.getElementById('guestNameInput').value = '';
@@ -1610,7 +1614,7 @@
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `貴賓簽到表_${new Date().toISOString().slice(0, 10)}.csv`;
+      a.download = `教育事務年終檢討會_簽到表_${new Date().toISOString().slice(0, 10)}.csv`;
       a.click();
       URL.revokeObjectURL(url);
       showToast('已匯出最新貴賓簽到表 CSV');
@@ -1650,10 +1654,10 @@
 
     function openEntranceStandQrModal() {
       const isHttp = window.location.protocol.startsWith('http');
-      const qrLink = isHttp ? window.location.href.split('?')[0] : 'https://你的活動網址.netlify.app';
+      const qrLink = isHttp ? window.location.href.split('?')[0] : 'https://puter757599-bit.github.io/vip-seat-map/';
 
       document.getElementById('qrModalHeaderTitle').textContent = '會場門口統一簽到立牌 QR Code';
-      document.getElementById('qrGuestOrg').textContent = '教育事務年終檢討會 · 接待處大門口統一立牌';
+      document.getElementById('qrGuestOrg').textContent = '教育精進會議 · 接待處大門口統一立牌';
       document.getElementById('qrGuestName').textContent = '教育事務年終檢討會 簽到暨座位表';
       document.getElementById('qrGuestTableTag').textContent = '全體貴賓掃描此碼 → 輸入姓名即可簽到導航';
       document.getElementById('qrUrlPreview').textContent = qrLink;
@@ -1672,13 +1676,12 @@
       document.getElementById('btnDownloadQr').onclick = () => {
         const canvas = container.querySelector('canvas');
         if (canvas) {
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `教育事務年終檢討會_簽到表_${new Date().toISOString().slice(0, 10)}.csv`;
-      a.click();
-      URL.revokeObjectURL(url);
-      showToast('已匯出最新貴賓簽到表 CSV');
-    }
+          const link = document.createElement('a');
+          link.download = '教育精進會議_入口統一簽到QR立牌.png';
+          link.href = canvas.toDataURL('image/png');
+          link.click();
+          showToast('已下載入口統一簽到 QR Code 圖檔');
+        }
       };
 
       document.getElementById('btnCopyQrLink').onclick = () => {
@@ -1697,7 +1700,7 @@
       document.getElementById('qrGuestTableTag').textContent = `專屬桌次：${guest.table} 桌 (編號 #${guest.id})`;
 
       const isHttp = window.location.protocol.startsWith('http');
-      const baseUrl = isHttp ? window.location.href.split('?')[0] : 'https://你的活動網址.netlify.app';
+      const baseUrl = isHttp ? window.location.href.split('?')[0] : 'https://puter757599-bit.github.io/vip-seat-map/';
       const qrLink = `${baseUrl}?id=${guest.id}`;
       document.getElementById('qrUrlPreview').textContent = qrLink;
 
