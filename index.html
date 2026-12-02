@@ -1,0 +1,1778 @@
+<!DOCTYPE html>
+<html lang="zh-Hant" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>尊榮晚宴 · 貴賓簽到與紅色動態座位導航系統</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Zen Maru Gothic (圓體) & Noto Sans TC -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@500;700;900&family=Zen+Maru+Gothic:wght@500;700;900&display=swap" rel="stylesheet">
+  <!-- QRCode.js -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Zen Maru Gothic"', '"Noto Sans TC"', 'ui-rounded', '"Hiragino Maru Gothic ProN"', 'sans-serif'],
+            display: ['"Zen Maru Gothic"', '"Noto Sans TC"', 'ui-rounded', 'sans-serif'],
+          },
+          colors: {
+            obsidian: {
+              950: '#050505',
+              900: '#0D0C0A',
+              850: '#161410',
+              800: '#1F1B14',
+              700: '#2E271C',
+            },
+            gold: {
+              200: '#FFF4D4',
+              300: '#FFE299',
+              400: '#FFD05B',
+              500: '#F5B82E',
+              600: '#C98E14',
+            }
+          },
+          boxShadow: {
+            'gold-glow': '0 0 24px rgba(255, 208, 91, 0.32)',
+            'red-glow': '0 0 20px rgba(239, 68, 68, 0.65)',
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    body {
+      background-color: #050505;
+      color: #FFFFFF;
+      font-family: "Zen Maru Gothic", "Noto Sans TC", ui-rounded, sans-serif;
+      overflow-x: hidden;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    /* 高對比亮金漸層標題 */
+    .text-gold-bright {
+      background: linear-gradient(135deg, #FFF9E6 0%, #FFE082 50%, #F5B82E 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    /* 黑金高對比質感卡片 */
+    .black-gold-card {
+      background: linear-gradient(165deg, #14120E 0%, #090806 100%);
+      border: 1.5px solid rgba(255, 208, 91, 0.48);
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.92), inset 0 1px 0 rgba(255, 244, 212, 0.18);
+    }
+
+    /* 自訂捲軸 */
+    ::-webkit-scrollbar { width: 7px; height: 7px; }
+    ::-webkit-scrollbar-track { background: #090806; }
+    ::-webkit-scrollbar-thumb { background: #5C471C; border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #F5B82E; }
+
+    /* 平面圖視窗 */
+    #mapViewport {
+      touch-action: none;
+      user-select: none;
+      background-color: #080705;
+      background-image:
+        radial-gradient(circle at 90% 15%, rgba(255, 208, 91, 0.14) 0%, transparent 45%),
+        radial-gradient(circle at 12% 18%, rgba(220, 38, 38, 0.14) 0%, transparent 45%);
+    }
+
+    /* 紅色虛線動態流光動畫 */
+    @keyframes redDashFlow {
+      to {
+        stroke-dashoffset: -44;
+      }
+    }
+    .red-nav-dashed {
+      stroke-dasharray: 14 8;
+      animation: redDashFlow 0.85s linear infinite;
+    }
+
+    /* 目標桌次紅色與金色脈衝光環 */
+    @keyframes targetPulse {
+      0%, 100% {
+        transform: scale(1);
+        opacity: 0.95;
+      }
+      50% {
+        transform: scale(1.22);
+        opacity: 0.28;
+      }
+    }
+    .target-ring-pulse {
+      transform-box: fill-box;
+      transform-origin: center;
+      animation: targetPulse 1.5s ease-in-out infinite;
+    }
+
+    /* 3D 浮動 Pin 針跳動 */
+    @keyframes pinFloat {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-9px); }
+    }
+    .pin-floating {
+      animation: pinFloat 1.35s ease-in-out infinite;
+    }
+
+    /* QR 掃描雷射線 */
+    @keyframes scanLaser {
+      0%, 100% { top: 8%; }
+      50% { top: 88%; }
+    }
+    .laser-line {
+      animation: scanLaser 2s ease-in-out infinite;
+    }
+
+    .table-node {
+      cursor: pointer;
+      transition: filter 0.2s ease;
+    }
+    .table-node:hover {
+      filter: brightness(1.2);
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col antialiased selection:bg-gold-400 selection:text-black">
+
+  <!-- 頂部黑金導覽列 -->
+  <header class="sticky top-0 z-40 bg-obsidian-950/95 backdrop-blur-md border-b-2 border-gold-500/40">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-11 h-11 rounded-2xl bg-gradient-to-br from-gold-300 via-gold-500 to-gold-600 flex items-center justify-center shadow-gold-glow shrink-0">
+          <svg class="w-6 h-6 text-black" fill="currentColor" viewBox="0 0 24 24">
+            <path d="M5 16L3 5l5.5 5L12 4l3.5 6L21 5l-2 11H5zm14 3c0 .6-.4 1-1 1H6c-.6 0-1-.4-1-1v-1h14v1z"/>
+          </svg>
+        </div>
+        <div>
+          <p class="text-[11px] font-bold tracking-[0.2em] text-gold-400 uppercase">VIP CHECK-IN &amp; SEAT NAVIGATION</p>
+          <h1 class="text-lg sm:text-xl font-black text-white tracking-wide">尊榮貴賓簽到與座位動態導航</h1>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <!-- 簽到統計膠囊 -->
+        <button id="btnOpenCheckinSheet" class="flex items-center gap-2 px-3.5 py-2 rounded-2xl bg-gold-500 hover:bg-gold-400 text-black font-black text-xs sm:text-sm shadow-gold-glow transition active:scale-95">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/>
+          </svg>
+          <span>貴賓簽到表 (<span id="headerCheckedCount">0</span>/125)</span>
+        </button>
+
+        <button id="btnOpenScanner" class="flex items-center gap-1.5 px-3 py-2 rounded-2xl bg-obsidian-800 hover:bg-obsidian-700 border border-gold-400/50 text-gold-300 text-xs sm:text-sm font-bold transition active:scale-95">
+          <svg class="w-4 h-4 text-gold-400" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3 7V5a2 2 0 012-2h2m10 0h2a2 2 0 012 2v2m0 10v2a2 2 0 01-2 2h-2M7 21H5a2 2 0 01-2-2v-2M7 12h10"/>
+          </svg>
+          <span class="hidden sm:inline">掃碼模擬</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- 主內容區 -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-5 space-y-5">
+
+    <!-- 1. 掃碼報到輸入姓名區 -->
+    <section class="black-gold-card rounded-3xl p-5 sm:p-6 relative z-30">
+      <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 mb-4">
+        <div>
+          <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-gold-500/20 border border-gold-400/40 text-gold-300 text-xs font-bold mb-1.5">
+            <span>📲 掃描 QR Code 報到入口</span>
+          </div>
+          <h2 class="text-xl sm:text-2xl font-black text-gold-bright tracking-wide">請輸入貴賓姓名完成簽到並啟動導航</h2>
+        </div>
+
+        <!-- 快速測試貴賓按鈕 -->
+        <div class="flex items-center gap-2 flex-wrap">
+          <span class="text-xs font-bold text-gold-300">快速體驗：</span>
+          <button onclick="quickCheckInByName('張明文')" class="px-3 py-1.5 rounded-xl bg-obsidian-800 hover:bg-gold-500 hover:text-black border border-gold-400/40 text-xs font-bold text-gold-200 transition">
+            張明文 (B3)
+          </button>
+          <button onclick="quickCheckInByName('楊淑華')" class="px-3 py-1.5 rounded-xl bg-obsidian-800 hover:bg-gold-500 hover:text-black border border-gold-400/40 text-xs font-bold text-gold-200 transition">
+            楊淑華 (V1)
+          </button>
+          <button onclick="quickCheckInByName('林悅瑂')" class="px-3 py-1.5 rounded-xl bg-obsidian-800 hover:bg-gold-500 hover:text-black border border-gold-400/40 text-xs font-bold text-gold-200 transition">
+            林悅瑂 (B24·素)
+          </button>
+        </div>
+      </div>
+
+      <!-- 姓名輸入與確認簽到表單 -->
+      <form id="checkInForm" class="flex flex-col sm:flex-row gap-3 items-stretch">
+        <div class="relative flex-1">
+          <div class="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
+            <svg class="w-5 h-5 text-gold-400" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/>
+            </svg>
+          </div>
+          <input
+            id="guestNameInput"
+            type="text"
+            autocomplete="off"
+            placeholder="請輸入您的姓名（例如：張明文、葉若蕎、游沛淇...）"
+            class="w-full pl-12 pr-10 py-3.5 rounded-2xl bg-black border-2 border-gold-400/50 focus:border-gold-300 focus:ring-2 focus:ring-gold-400/30 text-white placeholder-gray-400 text-base sm:text-lg font-bold outline-none transition"
+          />
+          <button type="button" id="btnClearInput" class="hidden absolute inset-y-0 right-0 pr-3.5 flex items-center text-gray-400 hover:text-white">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
+            </svg>
+          </button>
+
+          <!-- 即時匹配名單下拉選單 -->
+          <div id="searchDropdown" class="hidden absolute left-0 right-0 mt-2 max-h-72 overflow-y-auto rounded-2xl bg-obsidian-900 border-2 border-gold-400/60 shadow-2xl divide-y divide-gold-500/15 z-50">
+          </div>
+        </div>
+
+        <button
+          type="submit"
+          class="px-7 py-3.5 rounded-2xl bg-gradient-to-r from-gold-300 via-gold-400 to-gold-500 hover:brightness-110 text-black font-black text-base sm:text-lg shadow-gold-glow flex items-center justify-center gap-2 shrink-0 transition active:scale-95"
+        >
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.6" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/>
+          </svg>
+          <span>立即簽到並導航</span>
+        </button>
+      </form>
+    </section>
+
+    <!-- 2. 簽到成功與專屬動態導航資訊卡 -->
+    <section id="welcomeCard" class="hidden black-gold-card rounded-3xl p-5 sm:p-6 relative overflow-hidden">
+      <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-5">
+        <div class="space-y-2.5">
+          <div class="flex flex-wrap items-center gap-2">
+            <span id="checkInStatusBadge" class="px-3 py-1 rounded-full text-xs font-black bg-emerald-500 text-black shadow">
+              ✓ 已完成簽到
+            </span>
+            <span id="guestBadgeId" class="px-3 py-1 rounded-full text-xs font-bold bg-gold-500/20 text-gold-300 border border-gold-400/40">
+              貴賓編號 #52
+            </span>
+            <span id="guestDietBadge" class="hidden px-3 py-1 rounded-full text-xs font-black bg-amber-400 text-black">
+              🌿 素食餐點
+            </span>
+          </div>
+
+          <div class="flex flex-wrap items-baseline gap-3">
+            <h3 id="guestNameDisplay" class="text-2xl sm:text-3xl font-black text-white tracking-wide">
+              張明文 局長
+            </h3>
+            <p id="guestOrgDisplay" class="text-sm sm:text-base font-bold text-gold-300">
+              局本部
+            </p>
+          </div>
+
+          <!-- 紅色路徑引導說明框 -->
+          <div class="flex items-start gap-3 bg-black/90 border-2 border-red-500/60 rounded-2xl p-3.5">
+            <div class="w-8 h-8 rounded-xl bg-red-600 text-white flex items-center justify-center shrink-0 mt-0.5 shadow-red-glow">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M13 7l5 5m0 0l-5 5m5-5H6"/>
+              </svg>
+            </div>
+            <div>
+              <p class="font-black text-sm sm:text-base text-red-400">
+                紅色動態路線導航 · <span id="routeDistanceText" class="text-gold-300">由右上角「入口 Welcome」出發</span>
+              </p>
+              <p id="routeInstructionText" class="text-white font-medium text-xs sm:text-sm mt-1 leading-relaxed">
+                請由右上角入口進入，沿紅色虛線箭頭指引前行，即可抵達您的專屬桌次。
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <!-- 右側：超大對比桌次號牌與操作 -->
+        <div class="flex sm:flex-row items-center justify-between lg:justify-end gap-4 pt-3 lg:pt-0 border-t lg:border-t-0 border-gold-500/25">
+          <div class="flex flex-col items-center justify-center px-7 py-3.5 rounded-2xl bg-gradient-to-b from-gold-400 to-gold-600 text-black shadow-gold-glow min-w-[132px]">
+            <span class="text-xs font-black tracking-widest uppercase">您的專屬桌次</span>
+            <span id="guestTableDisplay" class="text-4xl sm:text-5xl font-black mt-0.5">B3</span>
+          </div>
+
+          <div class="flex flex-col gap-2">
+            <button id="btnReplayRoute" class="flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-red-600 hover:bg-red-500 text-white font-black text-xs sm:text-sm shadow-red-glow transition active:scale-95">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
+              </svg>
+              <span>重播紅色箭頭導航</span>
+            </button>
+
+            <button id="btnShowGuestQr" class="flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-obsidian-800 hover:bg-obsidian-700 border border-gold-400/50 text-gold-200 font-bold text-xs sm:text-sm transition active:scale-95">
+              <span>查看個人報到 QR</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 同桌貴賓清單 -->
+      <div class="mt-4 pt-3.5 border-t border-gold-500/20 flex flex-wrap items-center gap-2">
+        <span class="text-xs font-black text-gold-400">同桌貴賓名單：</span>
+        <div id="tablematesChips" class="flex flex-wrap gap-1.5"></div>
+      </div>
+    </section>
+
+    <!-- 3. 展場座位平面圖與紅色虛線箭頭動態導航 -->
+    <section class="black-gold-card rounded-3xl overflow-hidden flex flex-col">
+      <!-- 地圖標頭與圖例 -->
+      <div class="px-4 sm:px-6 py-3.5 bg-obsidian-900 border-b border-gold-500/30 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-2.5">
+          <span class="w-3 h-3 rounded-full bg-red-500 animate-ping"></span>
+          <h3 class="font-black text-base sm:text-lg text-gold-300">展場席次平面圖與動態路線導航</h3>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-3 text-xs font-bold">
+          <div class="flex items-center gap-1.5">
+            <span class="w-3.5 h-3.5 rounded bg-gradient-to-br from-red-700 to-red-950 border border-gold-300 inline-block"></span>
+            <span class="text-white">V1-V2 沙發主桌</span>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <span class="w-3.5 h-3.5 rounded bg-gradient-to-br from-gold-300 to-gold-600 inline-block"></span>
+            <span class="text-white">A / B / C 貴賓桌</span>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <span class="w-5 h-1 bg-red-500 inline-block rounded"></span>
+            <span class="text-red-400">紅色動態導航路線</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- 互動式 SVG 展場平面圖 (嚴格對照「展場平面圖入口與桌號.png」空間配置) -->
+      <div id="mapViewport" class="relative w-full h-[460px] sm:h-[560px] lg:h-[640px] bg-obsidian-950 overflow-hidden cursor-grab active:cursor-grabbing">
+        <svg id="banquetSvg" viewBox="0 0 1560 720" class="w-full h-full select-none" preserveAspectRatio="xMidYMid meet">
+          <defs>
+            <!-- 黑金展場地板漸層 -->
+            <linearGradient id="hallFloorGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#17140F" />
+              <stop offset="50%" stop-color="#0E0C09" />
+              <stop offset="100%" stop-color="#080705" />
+            </linearGradient>
+
+            <!-- 餐檯金屬金箔漸層 -->
+            <linearGradient id="buffetGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#3B3120" />
+              <stop offset="50%" stop-color="#261F14" />
+              <stop offset="100%" stop-color="#1A150D" />
+            </linearGradient>
+
+            <!-- V1/V2 尊榮紅絨沙發漸層 -->
+            <linearGradient id="vipSofaGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+              <stop offset="0%" stop-color="#991B1B" />
+              <stop offset="100%" stop-color="#450A0A" />
+            </linearGradient>
+
+            <!-- 一般木金桌漸層 -->
+            <linearGradient id="woodGoldTableGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+              <stop offset="0%" stop-color="#FFE6A3" />
+              <stop offset="55%" stop-color="#E5B34B" />
+              <stop offset="100%" stop-color="#B57E19" />
+            </linearGradient>
+
+            <!-- 目標選中桌亮金發光漸層 -->
+            <linearGradient id="activeTargetTableGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+              <stop offset="0%" stop-color="#FFFFFF" />
+              <stop offset="40%" stop-color="#FFE066" />
+              <stop offset="100%" stop-color="#F59E0B" />
+            </linearGradient>
+
+            <!-- 紅色路線發光濾鏡 -->
+            <filter id="redRouteGlow" x="-30%" y="-30%" width="160%" height="160%">
+              <feGaussianBlur stdDeviation="4.5" result="blur" />
+              <feMerge>
+                <feMergeNode in="blur" />
+                <feMergeNode in="SourceGraphic" />
+              </feMerge>
+            </filter>
+
+            <!-- 立體投影 -->
+            <filter id="objShadow" x="-20%" y="-20%" width="140%" height="150%">
+              <feDropShadow dx="0" dy="6" stdDeviation="4" flood-color="#000000" flood-opacity="0.8" />
+            </filter>
+
+            <!-- 紅色動態箭頭 Marker -->
+            <marker id="redArrowHead" viewBox="0 0 12 12" refX="8" refY="6" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+              <path d="M 1 1.5 L 11 6 L 1 10.5 L 3.5 6 Z" fill="#FF2A2A" stroke="#FFFFFF" stroke-width="0.8" />
+            </marker>
+
+            <!-- 地磚網格 -->
+            <pattern id="goldGrid" width="50" height="50" patternUnits="userSpaceOnUse">
+              <path d="M 50 0 L 0 0 0 50" fill="none" stroke="rgba(255, 208, 91, 0.06)" stroke-width="1"/>
+            </pattern>
+          </defs>
+
+          <!-- 可縮放平移之世界群組 -->
+          <g id="worldGroup">
+            <!-- 展場建築結構與固定設施 (依據「展場平面圖入口與桌號.png」精準繪製) -->
+            <g id="hallLayout">
+              <!-- 外牆邊框 -->
+              <rect x="16" y="16" width="1528" height="688" rx="22" fill="#050505" stroke="#F5B82E" stroke-width="3" />
+              <rect x="24" y="24" width="1512" height="672" rx="18" fill="url(#hallFloorGrad)" />
+              <rect x="24" y="24" width="1512" height="672" rx="18" fill="url(#goldGrid)" />
+
+              <!-- 左側與上方大理石柱廊裝飾 -->
+              <rect x="26" y="26" width="68" height="350" rx="6" fill="#1C1B18" stroke="#8C6D2E" stroke-width="2" />
+              <line x1="60" y1="26" x2="60" y2="376" stroke="#8C6D2E" stroke-opacity="0.4" stroke-width="1.5" />
+              <rect x="310" y="26" width="910" height="22" rx="4" fill="#1C1B18" stroke="#8C6D2E" stroke-width="1.5" />
+
+              <!-- 上排三座大型餐檯 (X: 465, 725, 985) -->
+              <g filter="url(#objShadow)">
+                <rect x="460" y="42" width="195" height="74" rx="10" fill="url(#buffetGrad)" stroke="#F5B82E" stroke-width="2" />
+                <text x="557.5" y="88" fill="#FFE299" font-size="25" font-weight="900" letter-spacing="4" text-anchor="middle">餐檯</text>
+
+                <rect x="720" y="42" width="195" height="74" rx="10" fill="url(#buffetGrad)" stroke="#F5B82E" stroke-width="2" />
+                <text x="817.5" y="88" fill="#FFE299" font-size="25" font-weight="900" letter-spacing="4" text-anchor="middle">餐檯</text>
+
+                <rect x="980" y="42" width="195" height="74" rx="10" fill="url(#buffetGrad)" stroke="#F5B82E" stroke-width="2" />
+                <text x="1077.5" y="88" fill="#FFE299" font-size="25" font-weight="900" letter-spacing="4" text-anchor="middle">餐檯</text>
+              </g>
+
+              <!-- 中排兩座大型餐檯 (X: 460, 825, Y: 245) -->
+              <g filter="url(#objShadow)">
+                <rect x="460" y="242" width="255" height="74" rx="10" fill="url(#buffetGrad)" stroke="#F5B82E" stroke-width="2" />
+                <text x="587.5" y="288" fill="#FFE299" font-size="25" font-weight="900" letter-spacing="6" text-anchor="middle">餐檯</text>
+
+                <rect x="820" y="242" width="255" height="74" rx="10" fill="url(#buffetGrad)" stroke="#F5B82E" stroke-width="2" />
+                <text x="947.5" y="288" fill="#FFE299" font-size="25" font-weight="900" letter-spacing="6" text-anchor="middle">餐檯</text>
+              </g>
+
+              <!-- 右上角迎賓入口 (入口 Welcome 地毯區) -->
+              <g id="entranceZone" filter="url(#objShadow)">
+                <!-- 華麗迎賓地毯 -->
+                <rect x="1395" y="52" width="128" height="122" rx="8" fill="#5C1318" stroke="#FFD05B" stroke-width="2.5" />
+                <rect x="1403" y="60" width="112" height="106" rx="5" fill="none" stroke="#FFE299" stroke-opacity="0.65" stroke-width="1.5" stroke-dasharray="5 3" />
+                <!-- Welcome 門檻牌 -->
+                <rect x="1390" y="180" width="138" height="32" rx="8" fill="#F5B82E" stroke="#FFF4D4" stroke-width="1.5" />
+                <text x="1459" y="202" fill="#050505" font-size="16" font-weight="900" letter-spacing="1.5" text-anchor="middle">Welcome</text>
+
+                <!-- 「入口」大字標示與起點圓標 -->
+                <text x="1335" y="122" fill="#FFD05B" font-size="30" font-weight="900" letter-spacing="3" text-anchor="middle">入口</text>
+                <circle cx="1335" cy="155" r="10" fill="#FF2A2A" stroke="#FFFFFF" stroke-width="2.5" />
+              </g>
+            </g>
+
+            <!-- 全部 39 張桌子圖層 (由 JS 依平面圖精準座標繪製) -->
+            <g id="tablesLayer"></g>
+
+            <!-- 紅色虛線及動態箭頭導航圖層 -->
+            <g id="navigationLayer" class="pointer-events-none">
+              <!-- 紅色外發光暈 -->
+              <path id="navPathGlow" d="" fill="none" stroke="#FF2A2A" stroke-width="13" stroke-linecap="round" stroke-linejoin="round" opacity="0.4" filter="url(#redRouteGlow)" />
+              <!-- 紅色虛線動態軌道 + 終點箭頭 -->
+              <path id="navPathDashed" d="" fill="none" stroke="#FF3B3B" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" class="red-nav-dashed" marker-end="url(#redArrowHead)" />
+              <!-- 沿路徑行進之動態紅色箭頭指標 -->
+              <g id="movingArrowWalker" class="hidden">
+                <circle r="15" fill="#FF2A2A" fill-opacity="0.32" />
+                <polygon points="12,0 -8,-8 -4,0 -8,8" fill="#FF2A2A" stroke="#FFFFFF" stroke-width="2" />
+              </g>
+            </g>
+
+            <!-- 目標桌次 3D 浮動定位 Pin 針 -->
+            <g id="targetPinLayer" class="pointer-events-none hidden">
+              <g class="pin-floating">
+                <ellipse cx="0" cy="6" rx="15" ry="6" fill="#000000" fill-opacity="0.7" />
+                <path d="M 0 0 C -18 -24 -26 -36 -26 -49 C -26 -63.36 -14.36 -75 0 -75 C 14.36 -75 26 -63.36 26 -49 C 26 -36 18 -24 0 0 Z" fill="#EF4444" stroke="#FFE299" stroke-width="2.5" />
+                <circle cx="0" cy="-49" r="13" fill="#050505" />
+                <text id="pinTableText" x="0" y="-44" fill="#FFD05B" font-size="11" font-weight="900" text-anchor="middle">B3</text>
+              </g>
+            </g>
+          </g>
+        </svg>
+
+        <!-- 右下角縮放控制按鈕 -->
+        <div class="absolute bottom-4 right-4 flex flex-col gap-2 z-20">
+          <button id="btnZoomIn" title="放大" class="w-10 h-10 rounded-xl bg-obsidian-900/95 hover:bg-gold-500 hover:text-black border border-gold-400/50 text-gold-300 font-black flex items-center justify-center shadow-lg transition">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6v12m6-6H6"/></svg>
+          </button>
+          <button id="btnZoomOut" title="縮小" class="w-10 h-10 rounded-xl bg-obsidian-900/95 hover:bg-gold-500 hover:text-black border border-gold-400/50 text-gold-300 font-black flex items-center justify-center shadow-lg transition">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M18 12H6"/></svg>
+          </button>
+          <button id="btnZoomReset" title="重置全圖" class="w-10 h-10 rounded-xl bg-obsidian-900/95 hover:bg-gold-500 hover:text-black border border-gold-400/50 text-gold-300 font-black flex items-center justify-center shadow-lg transition">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4"/></svg>
+          </button>
+        </div>
+
+        <div class="absolute bottom-4 left-4 px-3.5 py-1.5 rounded-xl bg-black/90 border border-gold-400/40 text-xs font-bold text-gold-200 pointer-events-none">
+          💡 點擊平面圖任一桌號可查看同桌名單並啟動紅色路線導航
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- 模態視窗 1：即時貴賓簽到表總覽 (可篩選已簽到/未簽到、一鍵補簽或重設) -->
+  <div id="checkinSheetModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-sm">
+    <div class="black-gold-card rounded-3xl max-w-4xl w-full max-h-[88vh] flex flex-col overflow-hidden">
+      <div class="px-5 py-4 bg-obsidian-900 border-b border-gold-400/40 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h3 class="font-black text-lg sm:text-xl text-gold-300">貴賓即時簽到表總覽</h3>
+          <p class="text-xs font-bold text-gray-300 mt-0.5">
+            已簽到：<span id="modalCheckedCount" class="text-emerald-400 font-black">0</span> 位 ／ 總貴賓：<span class="text-gold-300 font-black">125</span> 位
+          </p>
+        </div>
+        <div class="flex items-center gap-2">
+          <button id="btnExportCheckinCsv" class="px-3 py-1.5 rounded-xl bg-gold-500 hover:bg-gold-400 text-black font-black text-xs transition">
+            匯出簽到表 CSV
+          </button>
+          <button onclick="closeModal('checkinSheetModal')" class="p-2 rounded-xl text-gray-300 hover:text-white hover:bg-white/10">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- 篩選列 -->
+      <div class="px-5 py-3 bg-black border-b border-gold-500/20 flex flex-col sm:flex-row gap-2.5">
+        <input id="sheetSearchInput" type="text" placeholder="搜尋姓名、單位、桌號..." class="flex-1 px-3.5 py-2 rounded-xl bg-obsidian-900 border border-gold-400/40 text-sm font-bold text-white outline-none focus:border-gold-300" />
+        <div class="flex gap-1.5 shrink-0">
+          <button onclick="setSheetFilter('all')" id="filterAllBtn" class="px-3 py-2 rounded-xl text-xs font-black bg-gold-500 text-black">全部 (125)</button>
+          <button onclick="setSheetFilter('checked')" id="filterCheckedBtn" class="px-3 py-2 rounded-xl text-xs font-bold bg-obsidian-800 text-gray-300 border border-white/10">已簽到</button>
+          <button onclick="setSheetFilter('pending')" id="filterPendingBtn" class="px-3 py-2 rounded-xl text-xs font-bold bg-obsidian-800 text-gray-300 border border-white/10">未簽到</button>
+        </div>
+      </div>
+
+      <!-- 簽到表格 -->
+      <div class="flex-1 overflow-auto">
+        <table class="w-full text-left border-collapse">
+          <thead class="sticky top-0 bg-obsidian-900 text-gold-300 text-xs font-black border-b border-gold-400/30">
+            <tr>
+              <th class="py-3 px-4">編號</th>
+              <th class="py-3 px-3">桌號</th>
+              <th class="py-3 px-3">貴賓姓名</th>
+              <th class="py-3 px-3 hidden sm:table-cell">單位 / 職稱</th>
+              <th class="py-3 px-3">簽到狀態</th>
+              <th class="py-3 px-4 text-right">操作</th>
+            </tr>
+          </thead>
+          <tbody id="checkinTableBody" class="divide-y divide-white/10 text-xs sm:text-sm font-bold">
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- 模態視窗 2：桌次名單詳情 -->
+  <div id="tableModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-sm">
+    <div class="black-gold-card rounded-3xl max-w-lg w-full max-h-[85vh] flex flex-col overflow-hidden">
+      <div class="px-5 py-4 bg-obsidian-900 border-b border-gold-400/40 flex items-center justify-between">
+        <div class="flex items-center gap-3">
+          <div id="modalTableBadge" class="w-12 h-12 rounded-2xl bg-gradient-to-br from-gold-300 to-gold-600 text-black font-black text-xl flex items-center justify-center shadow-gold-glow">
+            B3
+          </div>
+          <div>
+            <h3 id="modalTableTitle" class="font-black text-lg text-white">B3 桌 · 貴賓名單</h3>
+            <p id="modalTableSubtitle" class="text-xs font-bold text-gold-300">共 4 位貴賓</p>
+          </div>
+        </div>
+        <button onclick="closeModal('tableModal')" class="p-2 rounded-xl text-gray-300 hover:text-white">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+
+      <div id="modalTableGuestList" class="p-5 overflow-y-auto space-y-2.5 flex-1"></div>
+
+      <div class="px-5 py-3.5 bg-black border-t border-gold-500/20 flex gap-3">
+        <button id="btnNavigateToModalTable" class="flex-1 py-2.5 px-4 rounded-xl bg-red-600 hover:bg-red-500 text-white font-black text-sm shadow-red-glow transition">
+          啟動紅色動態路線導航
+        </button>
+        <button onclick="closeModal('tableModal')" class="py-2.5 px-4 rounded-xl bg-obsidian-800 text-gray-200 font-bold text-sm hover:bg-obsidian-700 transition">
+          關閉
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 模態視窗 3：個人報到 QR Code -->
+  <div id="qrModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-sm">
+    <div class="black-gold-card rounded-3xl max-w-sm w-full overflow-hidden text-center">
+      <div class="px-5 py-4 bg-obsidian-900 border-b border-gold-400/40 flex items-center justify-between">
+        <h3 class="font-black text-base text-gold-300">貴賓專屬掃碼報到 QR Code</h3>
+        <button onclick="closeModal('qrModal')" class="p-1.5 rounded-lg text-gray-300 hover:text-white">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+
+      <div class="p-6 space-y-4">
+        <div>
+          <p id="qrGuestOrg" class="text-xs font-bold text-gold-400">局本部</p>
+          <h4 id="qrGuestName" class="text-2xl font-black text-white mt-0.5">張明文 局長</h4>
+          <span id="qrGuestTableTag" class="inline-block mt-1.5 px-3 py-1 rounded-full text-xs font-black bg-gold-500 text-black">
+            桌次：B3 桌 (#52)
+          </span>
+        </div>
+
+        <div class="mx-auto w-52 h-52 bg-white p-3.5 rounded-2xl shadow-gold-glow flex items-center justify-center" id="qrcodeContainer"></div>
+
+        <div class="flex gap-2.5 pt-1">
+          <button id="btnDownloadQr" class="flex-1 py-2.5 px-3 rounded-xl bg-gold-500 hover:bg-gold-400 text-black font-black text-xs sm:text-sm transition">
+            下載 QR 圖檔
+          </button>
+          <button id="btnCopyQrLink" class="flex-1 py-2.5 px-3 rounded-xl bg-obsidian-800 border border-gold-400/40 text-gold-200 font-bold text-xs sm:text-sm hover:bg-obsidian-700 transition">
+            複製專屬連結
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 模態視窗 4：模擬現場掃描 QR Code -->
+  <div id="scannerModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-md">
+    <div class="black-gold-card rounded-3xl max-w-md w-full overflow-hidden">
+      <div class="px-5 py-4 bg-obsidian-900 border-b border-gold-400/40 flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <span class="w-2.5 h-2.5 rounded-full bg-red-500 animate-ping"></span>
+          <h3 class="font-black text-base text-white">模擬掃描現場入口 QR Code</h3>
+        </div>
+        <button onclick="closeModal('scannerModal')" class="p-1.5 rounded-lg text-gray-300 hover:text-white">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+
+      <div class="p-5 space-y-4">
+        <div class="relative mx-auto w-52 h-52 rounded-2xl bg-black border-2 border-gold-400/60 flex flex-col items-center justify-center overflow-hidden">
+          <div class="absolute top-3 left-3 w-6 h-6 border-t-4 border-l-4 border-gold-400 rounded-tl-md"></div>
+          <div class="absolute top-3 right-3 w-6 h-6 border-t-4 border-r-4 border-gold-400 rounded-tr-md"></div>
+          <div class="absolute bottom-3 left-3 w-6 h-6 border-b-4 border-l-4 border-gold-400 rounded-bl-md"></div>
+          <div class="absolute bottom-3 right-3 w-6 h-6 border-b-4 border-r-4 border-gold-400 rounded-br-md"></div>
+          <div class="laser-line absolute left-3 right-3 h-0.5 bg-red-500 shadow-red-glow"></div>
+
+          <svg class="w-20 h-20 text-gold-400/40" fill="currentColor" viewBox="0 0 24 24">
+            <path d="M3 3h8v8H3V3zm2 2v4h4V5H5zm8-2h8v8h-8V3zm2 2v4h4V5h-4zM3 13h8v8H3v-8zm2 2v4h4v-4H5zm13-2h3v2h-3v-2zm-3 0h2v2h-2v-2zm3 3h3v2h-3v-2zm-3 3h2v2h-2v-2zm3 0h3v2h-3v-2zm-3-3h2v2h-2v-2z"/>
+          </svg>
+          <p class="text-xs font-bold text-gold-300 mt-2">掃碼後自動聚焦姓名簽到框</p>
+        </div>
+
+        <button onclick="triggerScanFocusInput()" class="w-full py-3 rounded-2xl bg-gold-500 hover:bg-gold-400 text-black font-black text-sm shadow-gold-glow transition">
+          模擬掃描成功 → 立即輸入姓名簽到
+        </button>
+
+        <div class="space-y-1.5">
+          <p class="text-xs font-bold text-gray-300">或直接點選貴賓測試自動帶入簽到：</p>
+          <div class="grid grid-cols-2 gap-2">
+            <button onclick="simulateScanDirect(52)" class="p-2.5 rounded-xl bg-obsidian-800 hover:bg-gold-500 hover:text-black border border-gold-400/30 text-left text-xs font-bold transition">
+              張明文 (B3 桌)
+            </button>
+            <button onclick="simulateScanDirect(67)" class="p-2.5 rounded-xl bg-obsidian-800 hover:bg-gold-500 hover:text-black border border-gold-400/30 text-left text-xs font-bold transition">
+              洪嘉尉 (V2 主桌)
+            </button>
+            <button onclick="simulateScanDirect(24)" class="p-2.5 rounded-xl bg-obsidian-800 hover:bg-gold-500 hover:text-black border border-gold-400/30 text-left text-xs font-bold transition">
+              余定澤 (A4B 桌)
+            </button>
+            <button onclick="simulateScanDirect(46)" class="p-2.5 rounded-xl bg-obsidian-800 hover:bg-gold-500 hover:text-black border border-gold-400/30 text-left text-xs font-bold transition">
+              黃乃輝 (C13 桌)
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 輕量提示吐司 -->
+  <div id="toastNotice" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 hidden px-5 py-3 rounded-full bg-gold-500 text-black text-xs sm:text-sm font-black shadow-2xl">
+    已完成簽到
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. 完整 125 位貴賓資料庫 (對應試算表 id, table, org, name, note)
+    // =========================================================================
+    const RAW_GUEST_DATA = `31|A4|新北市中小學家長協會~七星瑞芳區|連忠瑋 總會長|
+32|A4|新北市中小學家長協會~雙和區|黃盟宜 總會長|
+27|A4A|新北市中小學家長協會~板土區|葉瀚謙 總會長|
+28|A4A|新北市中小學家長協會~三蘆區|楊元甫 總會長|
+24|A4B|新北市中小學家長協會|余定澤 理事長|
+48|A4B|新北市體育會龍獅委員會|羅祖欽 主任委員|
+26|A5|新北市中小學家長協會|陶志誠 總幹事|
+33|A5|新北市中小學家長協會~大淡水區|劉嘉縈 總會長|
+29|A5A|新北市中小學家長協會~三鶯樹區|葉文乾 總會長|
+30|A5A|新北市中小學家長協會~文山區|張凱勛 總會長|
+25|A5B|新北市中小學家長協會|梁心禎 侯任理事長|
+51|A5B|全國家長團體聯盟|梁子緒 理事長|
+43|B1|新北市教育人員產業工會|蔡淑遠 理事長|
+44|B1|新北市教育人員產業工會|蔡太裕 副理事長|
+45|B1|新北市教育人員產業工會|游素珠 國會聯絡人|
+50|B1|中華民國全國教師會|林松宏 秘書長|
+4|B11|台灣永續發展教育協會~中央|李雪梅 理事長|
+6|B11|臺灣幼兒繪本教育推廣協會~市級|江束 理事長|
+7|B11|臺灣幼兒繪本教育推廣協會~市級|黃種彥|
+20|B2|中華民國補習教育全國總會|丘昌其 理事長|
+21|B2|中華未來學校教育協會|黃淳亮 秘書長|
+22|B2|新北市補習教育協會|陳家麒 理事長|
+23|B2|新北市補習教育暨品保協會|黃俊賢 理事長|
+3|B22|新北市嬰幼兒托育協會|包崇明 理事長|
+9|B22|新北市兒童教育協會理事長~市級|羅英弘 理事長|
+11|B23|新北市兒童教保協會創會理事長~市級|鄧雲楨 理事長|
+12|B23|板橋幼兒教保協會~區級|高大晏 理事長|
+16|B24|蘆洲區幼兒教保協會~區級|吳佳蓁 理事長|
+17|B24|三重區幼兒教保協會~區級|林悅瑂 理事長|素
+13|B25|新莊區幼兒教育協會~區級|張錦鈴 理事長|
+14|B25|樹林區幼兒教保協會~區級|林佑興 理事長|
+15|B25|土城幼兒教保協會~區級|許麗珍 理事長|
+1|B31|中華幼兒教育協會~中央|楊嬪媛 顧問|
+2|B31|中華民國幼教聯合總會總會長~中央|葉若蕎 總會長|
+10|B32|新北市兒童教保協會理事長~市級|薛艷珠 理事長|
+5|B33|新北市幼兒教保發展協會理事長~市級|吳美惠 理事長|素
+8|B33|新北市幼兒教育學會理事長~市級|陳玲黛 理事長|素
+18|B34|中和區幼兒教保協會~區級|鄧瑞玉 理事長|
+19|B34|新店區幼兒教保協會~區級|陳麗櫻 理事長|
+34|C11|新北市中小學家長會長協會|游沛淇 理事長|
+36|C11|新北市中小學家長會長協會|王文埕 常務理事|
+38|C11|新北市中小學家長會長協會|林雅姿 常務理事|
+35|C12|新北市中小學家長會長協會|莊珮瑩 副理事長|
+37|C12|新北市中小學家長會長協會|張學源 常務理事|
+41|C12|新北市校長協會|張明賢 理事長|
+42|C12|新北市退休校長協會|池勝和 理事長|
+46|C13|新住民成長關懷協會|黃乃輝 理事長|
+39|C22|新北市家長聯合會|洪捷勝 理事長|
+40|C22|新北市家長聯盟|楊樸 副理事長|
+47|C22|中華民國兒童課後照顧輔導協會|曾承逸 理事長|
+49|C22|全國高中高職家長會長協會|洪迪光 榮譽理事長|
+119|A1|正德國中~承辦學校|黃易進 校長|
+120|A1|中教科~承辦人|王啓浩 輔導員|
+85|A1A|中教科|賴彥君 專員|
+118|A1A|秘書室 新媒體|吳慧敏 輔導員|
+86|A1B|中教科|梁雅群 股長|
+87|A1B|中教科|陳登俞 股長|
+88|A2|技職科|金忻瑩 專員|
+89|A2|技職科|方祥州 股長|
+72|A2A|秘書室|李孟璇 主任|
+74|A2A|秘書室|張麗慧 編審|
+73|A2B|秘書室|李宗翰 專員|
+76|A2B|秘書室|賴荷婷 股長|
+75|A3|秘書室|趙柏彥 督學|
+125|A3|秘書室|陳昀青 輔導員|
+123|A3A|秘書室|羅先福 輔導員|
+124|A3A|秘書室|戴佳君 輔導員|
+121|A3B|秘書室|莊雅如 輔導員|
+122|A3B|秘書室|陳國生 輔導員|
+56|B12|局本部|何茂田 專委|
+57|B12|局本部|林奕成 專委|
+62|B12|政風室|范姜幸鈴 主任|
+94|B12|工程科|蘇柏宇 科長|
+53|B13|局本部|歐人豪副局長|
+81|B13|特教科|曹孝元 科長|
+106|B13|督學室|魏佳瑜 主任|
+117|B13|秘書室|歐副看護 輔導員|
+58|B21|局本部秘書|江宗澔 機要秘書|
+59|B21|局本部秘書|陳俊鴻 秘書|
+61|B21|局本部秘書|羅婉甄 秘書|
+107|B22|幼教科|黃英培 科長|
+52|B3|局本部|張明文 局長|
+54|B3|局本部|黃麗鈴 主秘|
+55|B3|局本部|高詩琪 專委|
+84|B3|中教科|劉雅琪 科長|
+77|C1|衛環科|陳沛雯 科長|
+78|C1|衛環科|連英絜 專員|
+79|C1|衛環科|李柏賢 股長|
+80|C1|衛環科|李映彤 股長|
+82|C1|特教科|池柏勳 專員|
+83|C1|特教科|王亭頤 股長|
+90|C11|小教科|謝糧蔚 科長|
+114|C13|新民科|林玉婷 科長|
+115|C13|新民科|連峰鳴 專員|
+116|C13|新民科|藍于雯 股長|
+95|C2|工程科|宋明昌 技正|
+96|C2|工程科|陳瑞富 股長|
+102|C2|教資科|翁健銘 科長|
+103|C2|教資科|郭家伶 專員|
+104|C2|教資科|曾雅屏 股長|
+105|C2|教資科|許哲鳴 股長|
+60|C21|局本部秘書|謝旻純 副研究員|
+108|C21|幼教科|張綺文 專員|
+109|C21|幼教科|王靜 股長|
+110|C21|幼教科|林容安 股長|
+63|V1|會計室|楊淑華 主任|
+64|V1|會計室|李碧芬 專員|
+65|V1|會計室|林婷芳 視察|
+66|V1|會計室|賴怡璇 股長|
+97|V1|校園安全室|陳孝盈 主任|
+98|V1|校園安全室|陳淑珍 副督導|
+99|V1|校園安全室|謝裕程 副督導|
+100|V1|校園安全室|陳宜君 督學|
+101|V1|校園安全室|王玟婷 股長|
+111|V1|社教科|盧柏安 專員|
+112|V1|社教科|黃媜怡 股長|
+113|V1|社教科|謝采璇 股長|
+67|V2|人事室|洪嘉尉 主任|
+68|V2|人事室|陶靜逸 專員|
+69|V2|人事室|張雅婷 視察|
+70|V2|人事室|劉雅文 股長|
+71|V2|人事室|潘佳慧 股長|
+91|V2|小教科|洪薇雅 專員|
+92|V2|小教科|林姿嫻 股長|
+93|V2|小教科|吳密檈 股長|`;
+
+    const GUESTS = RAW_GUEST_DATA.trim().split('\n').map(line => {
+      const [idStr, table, org, name, note] = line.split('|');
+      return {
+        id: parseInt(idStr.trim(), 10),
+        table: table.trim(),
+        org: org.trim(),
+        name: name.trim(),
+        note: (note || '').trim()
+      };
+    }).sort((a, b) => a.id - b.id);
+
+    // 簽到紀錄儲存 (支援 localStorage 持久化)
+    const STORAGE_KEY = 'banquet_vip_checkin_records_v1';
+    let checkInMap = {};
+    try {
+      const saved = localStorage.getItem(STORAGE_KEY);
+      if (saved) checkInMap = JSON.parse(saved);
+    } catch (e) {
+      checkInMap = {};
+    }
+
+    function saveCheckInRecords() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(checkInMap));
+      } catch (e) {}
+      updateCheckInCounters();
+    }
+
+    function updateCheckInCounters() {
+      const count = Object.keys(checkInMap).length;
+      document.getElementById('headerCheckedCount').textContent = count;
+      const modalCounter = document.getElementById('modalCheckedCount');
+      if (modalCounter) modalCounter.textContent = count;
+    }
+
+    // =========================================================================
+    // 2. 嚴格依據「展場平面圖入口與桌號.png」重繪之精準座標與走道導航網格
+    // 畫布尺寸：1560 x 720
+    // 右上角入口起點：(1335, 155)
+    // 主要走道動線：
+    //   - 上方橫向主走道 Y = 175 (連接入口 -> 中排餐檯上方 -> V1/V2 主桌前)
+    //   - 中央橫向主走道 Y = 365 (位於中排餐檯與 B/C/A 上排桌之間，全場貫通！)
+    //   - 下方橫向走道 Y = 535 (位於 B1/B2/B3 與 B12/B13、A1-A2-A3 之間)
+    //   - 右側縱向主通道 X = 1320 (從入口 Y=155 向下貫通至 A1/A2/A3 前方)
+    // =========================================================================
+    const TABLE_LAYOUT = {
+      // 左上角 VIP 沙發卡座主桌
+      'V1':  { x: 195, y: 95,  w: 84, h: 84, type: 'vip-sofa', routeType: 'top-corridor' },
+      'V2':  { x: 365, y: 95,  w: 84, h: 84, type: 'vip-sofa', routeType: 'top-corridor' },
+
+      // 左側直排 C1, C2 (位於 V1 下方)
+      'C1':  { x: 170, y: 215, w: 94, h: 68, type: 'rect-plain', routeType: 'mid-corridor' },
+      'C2':  { x: 170, y: 310, w: 94, h: 68, type: 'rect-plain', routeType: 'mid-corridor' },
+
+      // 左下方 C 區 2x3 方桌陣列
+      'C13': { x: 82,  y: 445, w: 78, h: 74, type: 'rect-left-chairs', routeType: 'mid-corridor' },
+      'C12': { x: 198, y: 445, w: 78, h: 74, type: 'rect-plain',       routeType: 'mid-corridor' },
+      'C11': { x: 306, y: 445, w: 78, h: 74, type: 'rect-plain',       routeType: 'mid-corridor' },
+
+      'C23': { x: 82,  y: 575, w: 78, h: 74, type: 'rect-left-chairs', routeType: 'low-left' },
+      'C22': { x: 198, y: 575, w: 78, h: 74, type: 'rect-plain',       routeType: 'low-left' },
+      'C21': { x: 306, y: 575, w: 78, h: 74, type: 'rect-plain',       routeType: 'low-left' },
+
+      // 中左 B 區弧形沙發與相連方桌 (B25 圓弧沙發, B24, B23, B22, B21 圓弧沙發)
+      'B25': { x: 422, y: 445, r: 34, type: 'arc-sofa-left',  routeType: 'mid-corridor' },
+      'B24': { x: 495, y: 445, w: 58, h: 68, type: 'rect-plain', routeType: 'mid-corridor' },
+      'B23': { x: 560, y: 445, w: 58, h: 68, type: 'rect-bottom-chair', routeType: 'mid-corridor' },
+      'B22': { x: 625, y: 445, w: 58, h: 68, type: 'rect-plain', routeType: 'mid-corridor' },
+      'B21': { x: 698, y: 445, r: 34, type: 'arc-sofa-right', routeType: 'mid-corridor' },
+
+      // B25~B21 下方四小桌 (B34, B33, B32, B31)
+      'B34': { x: 426, y: 615, w: 50, h: 52, type: 'rect-plain', routeType: 'low-center' },
+      'B33': { x: 518, y: 615, w: 50, h: 52, type: 'rect-plain', routeType: 'low-center' },
+      'B32': { x: 610, y: 615, w: 50, h: 52, type: 'rect-plain', routeType: 'low-center' },
+      'B31': { x: 702, y: 615, w: 50, h: 52, type: 'rect-plain', routeType: 'low-center' },
+
+      // 中央 B 區四方桌 (B3, B2 上排；B13, B12 下排)
+      'B3':  { x: 835, y: 445, w: 68, h: 68, type: 'rect-4-chairs', routeType: 'mid-corridor' },
+      'B2':  { x: 955, y: 445, w: 68, h: 68, type: 'rect-4-chairs', routeType: 'mid-corridor' },
+      'B13': { x: 835, y: 575, w: 68, h: 68, type: 'rect-4-chairs', routeType: 'low-mid' },
+      'B12': { x: 955, y: 575, w: 68, h: 68, type: 'rect-4-chairs', routeType: 'low-mid' },
+
+      // 中右 B1/A4 與 B11/A5 聯排方桌
+      'B1':  { x: 1082, y: 445, w: 64, h: 68, type: 'rect-4-chairs', routeType: 'mid-corridor' },
+      'A4B': { x: 1158, y: 445, w: 56, h: 68, type: 'rect-tb-chairs', routeType: 'mid-corridor' },
+      'A4A': { x: 1218, y: 445, w: 56, h: 68, type: 'rect-tb-chairs', routeType: 'mid-corridor' },
+      'A4':  { x: 1278, y: 445, w: 56, h: 68, type: 'rect-tbr-chairs', routeType: 'mid-corridor' },
+
+      'B11': { x: 1082, y: 575, w: 64, h: 68, type: 'rect-4-chairs', routeType: 'low-mid' },
+      'A5B': { x: 1158, y: 575, w: 56, h: 68, type: 'rect-tb-chairs', routeType: 'low-mid' },
+      'A5A': { x: 1218, y: 575, w: 56, h: 68, type: 'rect-tb-chairs', routeType: 'low-mid' },
+      'A5':  { x: 1278, y: 575, w: 56, h: 68, type: 'rect-tbr-chairs', routeType: 'low-mid' },
+
+      // 最右側 A1~A3B 3x3 方桌陣列 (緊鄰右上角入口下方)
+      'A1':  { x: 1388, y: 310, w: 56, h: 64, type: 'rect-tb-chairs', routeType: 'right-aisle' },
+      'A1A': { x: 1452, y: 310, w: 56, h: 64, type: 'rect-tb-chairs', routeType: 'right-aisle' },
+      'A1B': { x: 1512, y: 310, w: 50, h: 64, type: 'rect-tb-chairs', routeType: 'right-aisle' },
+
+      'A2':  { x: 1388, y: 445, w: 56, h: 64, type: 'rect-tb-chairs', routeType: 'right-aisle' },
+      'A2A': { x: 1452, y: 445, w: 56, h: 64, type: 'rect-tb-chairs', routeType: 'right-aisle' },
+      'A2B': { x: 1512, y: 445, w: 50, h: 64, type: 'rect-tb-chairs', routeType: 'right-aisle' },
+
+      'A3':  { x: 1388, y: 575, w: 56, h: 64, type: 'rect-tb-chairs', routeType: 'right-aisle' },
+      'A3A': { x: 1452, y: 575, w: 56, h: 64, type: 'rect-tb-chairs', routeType: 'right-aisle' },
+      'A3B': { x: 1512, y: 575, w: 50, h: 64, type: 'rect-tb-chairs', routeType: 'right-aisle' },
+    };
+
+    const GUESTS_BY_TABLE = {};
+    GUESTS.forEach(g => {
+      if (!GUESTS_BY_TABLE[g.table]) GUESTS_BY_TABLE[g.table] = [];
+      GUESTS_BY_TABLE[g.table].push(g);
+    });
+
+    let currentSelectedGuest = null;
+    let currentSelectedTable = null;
+    let routeAnimId = null;
+    let sheetFilterMode = 'all';
+
+    // 畫布平移縮放狀態
+    let viewState = { scale: 1, tx: 0, ty: 0 };
+    let isPanning = false;
+    let panStart = { x: 0, y: 0 };
+
+    // =========================================================================
+    // 3. 繪製全部 39 張桌子 (忠實重現沙發主桌、弧形沙發桌、帶椅方桌)
+    // =========================================================================
+    function renderAllTables() {
+      const layer = document.getElementById('tablesLayer');
+      layer.innerHTML = '';
+
+      Object.entries(TABLE_LAYOUT).forEach(([tableId, cfg]) => {
+        const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+        g.setAttribute('class', 'table-node');
+        g.setAttribute('data-table', tableId);
+        g.setAttribute('transform', `translate(${cfg.x}, ${cfg.y})`);
+        g.addEventListener('click', (e) => {
+          e.stopPropagation();
+          handleTableClick(tableId);
+        });
+
+        // 脈衝定位光環
+        const pulse = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+        pulse.setAttribute('id', `pulse-${tableId}`);
+        pulse.setAttribute('r', '52');
+        pulse.setAttribute('fill', 'none');
+        pulse.setAttribute('stroke', '#FF2A2A');
+        pulse.setAttribute('stroke-width', '4');
+        pulse.setAttribute('class', 'target-ring-pulse hidden');
+        g.appendChild(pulse);
+
+        if (cfg.type === 'vip-sofa') {
+          // V1 / V2 紅色絨布U型沙發卡座
+          const sofaOuter = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+          sofaOuter.setAttribute('x', -68);
+          sofaOuter.setAttribute('y', -58);
+          sofaOuter.setAttribute('width', 136);
+          sofaOuter.setAttribute('height', 122);
+          sofaOuter.setAttribute('rx', 14);
+          sofaOuter.setAttribute('fill', 'url(#vipSofaGrad)');
+          sofaOuter.setAttribute('stroke', '#FFD05B');
+          sofaOuter.setAttribute('stroke-width', '2.5');
+          sofaOuter.setAttribute('filter', 'url(#objShadow)');
+          g.appendChild(sofaOuter);
+
+          const top = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+          top.setAttribute('id', `top-${tableId}`);
+          top.setAttribute('x', -42);
+          top.setAttribute('y', -36);
+          top.setAttribute('width', 84);
+          top.setAttribute('height', 84);
+          top.setAttribute('rx', 10);
+          top.setAttribute('fill', 'url(#woodGoldTableGrad)');
+          top.setAttribute('stroke', '#FFF4D4');
+          top.setAttribute('stroke-width', '2');
+          g.appendChild(top);
+        } else if (cfg.type === 'arc-sofa-left' || cfg.type === 'arc-sofa-right') {
+          // B25 / B21 弧形包廂圓桌
+          const arcPath = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+          const d = cfg.type === 'arc-sofa-left'
+            ? 'M -20 46 A 50 50 0 1 1 36 -36'
+            : 'M -36 -36 A 50 50 0 1 1 20 46';
+          arcPath.setAttribute('d', d);
+          arcPath.setAttribute('fill', 'none');
+          arcPath.setAttribute('stroke', '#D4A857');
+          arcPath.setAttribute('stroke-width', '14');
+          arcPath.setAttribute('stroke-linecap', 'round');
+          g.appendChild(arcPath);
+
+          const top = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+          top.setAttribute('id', `top-${tableId}`);
+          top.setAttribute('r', cfg.r);
+          top.setAttribute('fill', 'url(#woodGoldTableGrad)');
+          top.setAttribute('stroke', '#FFF4D4');
+          top.setAttribute('stroke-width', '2');
+          top.setAttribute('filter', 'url(#objShadow)');
+          g.appendChild(top);
+        } else {
+          // 繪製周圍座椅
+          const w = cfg.w;
+          const h = cfg.h;
+          const addChair = (cx, cy, cw, ch) => {
+            const c = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+            c.setAttribute('x', cx - cw / 2);
+            c.setAttribute('y', cy - ch / 2);
+            c.setAttribute('width', cw);
+            c.setAttribute('height', ch);
+            c.setAttribute('rx', 5);
+            c.setAttribute('fill', '#C79B44');
+            c.setAttribute('stroke', '#1F180D');
+            c.setAttribute('stroke-width', '1.5');
+            g.appendChild(c);
+          };
+
+          if (cfg.type === 'rect-4-chairs') {
+            addChair(0, -h / 2 - 7, 26, 12);
+            addChair(0, h / 2 + 7, 26, 12);
+            addChair(-w / 2 - 7, 0, 12, 26);
+            addChair(w / 2 + 7, 0, 12, 26);
+          } else if (cfg.type === 'rect-tb-chairs') {
+            addChair(0, -h / 2 - 7, 24, 12);
+            addChair(0, h / 2 + 7, 24, 12);
+          } else if (cfg.type === 'rect-tbr-chairs') {
+            addChair(0, -h / 2 - 7, 24, 12);
+            addChair(0, h / 2 + 7, 24, 12);
+            addChair(w / 2 + 7, 0, 12, 24);
+          } else if (cfg.type === 'rect-left-chairs') {
+            addChair(-w / 2 - 7, -14, 12, 20);
+            addChair(-w / 2 - 7, 14, 12, 20);
+          } else if (cfg.type === 'rect-bottom-chair') {
+            addChair(0, h / 2 + 8, 24, 14);
+          }
+
+          // 桌面本體
+          const top = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+          top.setAttribute('id', `top-${tableId}`);
+          top.setAttribute('x', -w / 2);
+          top.setAttribute('y', -h / 2);
+          top.setAttribute('width', w);
+          top.setAttribute('height', h);
+          top.setAttribute('rx', 9);
+          top.setAttribute('fill', 'url(#woodGoldTableGrad)');
+          top.setAttribute('stroke', '#FFF4D4');
+          top.setAttribute('stroke-width', '1.8');
+          top.setAttribute('filter', 'url(#objShadow)');
+          g.appendChild(top);
+        }
+
+        // 桌號粗圓體文字
+        const label = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+        label.setAttribute('id', `label-${tableId}`);
+        label.setAttribute('x', '0');
+        label.setAttribute('y', '6');
+        label.setAttribute('text-anchor', 'middle');
+        label.setAttribute('font-size', tableId.length >= 3 ? '15.5' : '18');
+        label.setAttribute('font-weight', '900');
+        label.setAttribute('fill', '#050505');
+        label.textContent = tableId;
+        g.appendChild(label);
+
+        layer.appendChild(g);
+      });
+    }
+
+    // =========================================================================
+    // 4. 紅色虛線及箭頭動態導航引擎 (起點：右上角「入口 Welcome」(1335, 155))
+    // =========================================================================
+    function computeRedRouteFromEntrance(tableId) {
+      const cfg = TABLE_LAYOUT[tableId];
+      if (!cfg) return { points: [], instruction: '' };
+
+      // 起點：右上角入口中心 (1335, 155)
+      const start = { x: 1335, y: 155 };
+      const points = [start];
+      let instruction = '';
+
+      if (cfg.routeType === 'top-corridor') {
+        // 前往左上角 V1 / V2 主桌：沿上排餐檯下方走道 (Y=185) 直行
+        points.push({ x: 1335, y: 185 });
+        points.push({ x: cfg.x, y: 185 });
+        points.push({ x: cfg.x, y: cfg.y + 42 });
+        instruction = `請由右上角「入口 Welcome」進入，直行沿上排餐檯前走道穿過會場至左上方，即可抵達尊榮沙發主桌【${tableId} 桌】。`;
+      } else if (cfg.routeType === 'right-aisle') {
+        // 前往右側 A1~A3B 區：沿右側走道 X=1335 向下至對應橫向走道
+        const aisleY = cfg.y - 58;
+        points.push({ x: 1335, y: aisleY });
+        points.push({ x: cfg.x, y: aisleY });
+        points.push({ x: cfg.x, y: cfg.y - 32 });
+        instruction = `請由右上角「入口 Welcome」進入後直行向前，於左側 A 區席次走道左轉即可抵達【${tableId} 桌】。`;
+      } else if (cfg.routeType === 'mid-corridor') {
+        // 沿右側通道至中央橫向主走道 (Y=368，位於中排餐檯與 B/C 區之間) 水平前往目標桌上方
+        points.push({ x: 1335, y: 368 });
+        points.push({ x: cfg.x, y: 368 });
+        points.push({ x: cfg.x, y: cfg.y - 36 });
+        instruction = `請由右上角「入口 Welcome」進入向前走至中央主走道 (Y=368)，右轉沿餐檯前方直行即可抵達【${tableId} 桌】。`;
+      } else if (cfg.routeType === 'low-mid') {
+        // B12, B13, B11, A5B, A5A, A5 (位於 B3/B2/B1 下方一排，走 Y=510 走道)
+        points.push({ x: 1335, y: 510 });
+        points.push({ x: cfg.x, y: 510 });
+        points.push({ x: cfg.x, y: cfg.y - 35 });
+        instruction = `請由右上角「入口 Welcome」進入向前，沿右側通道前行至第二排走道右轉，即可抵達【${tableId} 桌】。`;
+      } else if (cfg.routeType === 'low-center') {
+        // B34 ~ B31 (最下方一排小桌，走中央主走道 Y=368 -> B21 右側通道 X=758 向下 -> Y=535 走道)
+        points.push({ x: 1335, y: 368 });
+        points.push({ x: 758, y: 368 });
+        points.push({ x: 758, y: 535 });
+        points.push({ x: cfg.x, y: 535 });
+        points.push({ x: cfg.x, y: cfg.y - 28 });
+        instruction = `請由右上角「入口 Welcome」進入沿中央主走道直行，於 B21 圓弧桌旁左轉進入下方走道，即可抵達【${tableId} 桌】。`;
+      } else if (cfg.routeType === 'low-left') {
+        // C21, C22, C23 (左下方一排，走中央主走道 Y=368 -> C11 右側通道 X=362 向下 -> Y=510 走道)
+        points.push({ x: 1335, y: 368 });
+        points.push({ x: 362, y: 368 });
+        points.push({ x: 362, y: 510 });
+        points.push({ x: cfg.x, y: 510 });
+        points.push({ x: cfg.x, y: cfg.y - 38 });
+        instruction = `請由右上角「入口 Welcome」進入沿中央主走道直行至左側 C 區，左轉進入 C11 旁通道即可抵達【${tableId} 桌】。`;
+      }
+
+      return { points, instruction };
+    }
+
+    function drawAndAnimateRedRoute(tableId) {
+      const { points, instruction } = computeRedRouteFromEntrance(tableId);
+      if (!points.length) return;
+
+      document.getElementById('routeDistanceText').textContent = `由右上角「入口 Welcome」引導至【${tableId} 桌】`;
+      document.getElementById('routeInstructionText').textContent = instruction;
+
+      const d = points.map((p, idx) => `${idx === 0 ? 'M' : 'L'} ${p.x} ${p.y}`).join(' ');
+      document.getElementById('navPathGlow').setAttribute('d', d);
+      document.getElementById('navPathDashed').setAttribute('d', d);
+
+      startMovingArrowAnimation(points);
+    }
+
+    function startMovingArrowAnimation(points) {
+      if (routeAnimId) cancelAnimationFrame(routeAnimId);
+      const walker = document.getElementById('movingArrowWalker');
+      walker.classList.remove('hidden');
+
+      const segments = [];
+      let totalLen = 0;
+      for (let i = 1; i < points.length; i++) {
+        const dx = points[i].x - points[i - 1].x;
+        const dy = points[i].y - points[i - 1].y;
+        const len = Math.hypot(dx, dy);
+        if (len > 0) {
+          const angleDeg = (Math.atan2(dy, dx) * 180) / Math.PI;
+          segments.push({ p1: points[i - 1], p2: points[i], startLen: totalLen, len, angleDeg });
+          totalLen += len;
+        }
+      }
+
+      const durationMs = 3000;
+      let startTime = null;
+
+      function step(ts) {
+        if (!startTime) startTime = ts;
+        const progress = ((ts - startTime) % durationMs) / durationMs;
+        const dist = progress * totalLen;
+
+        let curX = points[0].x;
+        let curY = points[0].y;
+        let curAngle = 0;
+
+        for (const seg of segments) {
+          if (dist >= seg.startLen && dist <= seg.startLen + seg.len) {
+            const t = (dist - seg.startLen) / seg.len;
+            curX = seg.p1.x + (seg.p2.x - seg.p1.x) * t;
+            curY = seg.p1.y + (seg.p2.y - seg.p1.y) * t;
+            curAngle = seg.angleDeg;
+            break;
+          }
+        }
+
+        walker.setAttribute('transform', `translate(${curX.toFixed(1)}, ${curY.toFixed(1)}) rotate(${curAngle.toFixed(1)})`);
+        routeAnimId = requestAnimationFrame(step);
+      }
+
+      routeAnimId = requestAnimationFrame(step);
+    }
+
+    // =========================================================================
+    // 5. 貴賓簽到流程與地圖聯動
+    // =========================================================================
+    function completeGuestCheckIn(guest, autoSwitchToast = true) {
+      if (!guest) return;
+
+      // 紀錄簽到時間
+      const now = new Date();
+      const timeStr = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}:${String(now.getSeconds()).padStart(2, '0')}`;
+      const isFirstTime = !checkInMap[guest.id];
+      if (isFirstTime) {
+        checkInMap[guest.id] = timeStr;
+        saveCheckInRecords();
+      }
+
+      currentSelectedGuest = guest;
+      currentSelectedTable = guest.table;
+
+      // 更新 URL 參數（僅 http/https 環境執行，避免 blob: 報錯）
+      try {
+        if (window.location.protocol.startsWith('http')) {
+          const url = new URL(window.location.href);
+          url.searchParams.set('id', guest.id);
+          window.history.replaceState({}, '', url);
+        }
+      } catch (e) {}
+
+      // 更新歡迎與導航卡片
+      const card = document.getElementById('welcomeCard');
+      card.classList.remove('hidden');
+
+      document.getElementById('checkInStatusBadge').textContent = `✓ 已完成簽到 (${checkInMap[guest.id]})`;
+      document.getElementById('guestBadgeId').textContent = `貴賓編號 #${guest.id}`;
+      document.getElementById('guestNameDisplay').textContent = guest.name;
+      document.getElementById('guestOrgDisplay').textContent = guest.org;
+      document.getElementById('guestTableDisplay').textContent = guest.table;
+
+      const dietBadge = document.getElementById('guestDietBadge');
+      if (guest.note) {
+        dietBadge.classList.remove('hidden');
+        dietBadge.textContent = guest.note.includes('素') ? `🌿 餐點備註：${guest.note}` : `📌 備註：${guest.note}`;
+      } else {
+        dietBadge.classList.add('hidden');
+      }
+
+      // 同桌貴賓標籤
+      const matesContainer = document.getElementById('tablematesChips');
+      matesContainer.innerHTML = '';
+      (GUESTS_BY_TABLE[guest.table] || []).forEach(m => {
+        const isMe = m.id === guest.id;
+        const btn = document.createElement('button');
+        btn.className = isMe
+          ? 'px-3 py-1 rounded-xl text-xs font-black bg-gold-400 text-black shadow'
+          : 'px-3 py-1 rounded-xl text-xs font-bold bg-obsidian-800 hover:bg-obsidian-700 text-white border border-gold-400/30 transition';
+        btn.textContent = `${m.name}${m.note ? `(${m.note})` : ''}${checkInMap[m.id] ? ' ✓' : ''}`;
+        btn.onclick = () => completeGuestCheckIn(m, false);
+        matesContainer.appendChild(btn);
+      });
+
+      // 高亮目標桌並繪製紅色動態箭頭路線
+      highlightTableOnMap(guest.table);
+
+      if (autoSwitchToast) {
+        showToast(isFirstTime
+          ? `🎉 ${guest.name} 簽到成功！請依紅色箭頭前往【${guest.table} 桌】`
+          : `歡迎回來，${guest.name}！您的桌次為【${guest.table} 桌】`
+        );
+      }
+    }
+
+    function highlightTableOnMap(tableId) {
+      Object.entries(TABLE_LAYOUT).forEach(([id]) => {
+        const pulse = document.getElementById(`pulse-${id}`);
+        const top = document.getElementById(`top-${id}`);
+        if (pulse) pulse.classList.add('hidden');
+        if (top) {
+          top.setAttribute('fill', 'url(#woodGoldTableGrad)');
+          top.setAttribute('stroke', '#FFF4D4');
+          top.setAttribute('stroke-width', '1.8');
+        }
+      });
+
+      const cfg = TABLE_LAYOUT[tableId];
+      if (!cfg) return;
+
+      const activePulse = document.getElementById(`pulse-${tableId}`);
+      const activeTop = document.getElementById(`top-${tableId}`);
+      if (activePulse) activePulse.classList.remove('hidden');
+      if (activeTop) {
+        activeTop.setAttribute('fill', 'url(#activeTargetTableGrad)');
+        activeTop.setAttribute('stroke', '#FF2A2A');
+        activeTop.setAttribute('stroke-width', '4');
+      }
+
+      // 移動 3D 紅色定位 Pin 針
+      const pinLayer = document.getElementById('targetPinLayer');
+      pinLayer.classList.remove('hidden');
+      pinLayer.setAttribute('transform', `translate(${cfg.x}, ${cfg.y - 16})`);
+      document.getElementById('pinTableText').textContent = tableId;
+
+      // 繪製紅色虛線動態路線
+      drawAndAnimateRedRoute(tableId);
+
+      // 重置視角為完整展場，讓來賓清楚看到「右上角入口 -> 目標桌位」完整紅色路線
+      applyMapTransform(1, 0, 0, true);
+    }
+
+    function handleTableClick(tableId) {
+      currentSelectedTable = tableId;
+      highlightTableOnMap(tableId);
+      openTableDetailModal(tableId);
+    }
+
+    // =========================================================================
+    // 6. 姓名輸入簽到表單與即時搜尋比對
+    // =========================================================================
+    function initNameCheckInForm() {
+      const form = document.getElementById('checkInForm');
+      const input = document.getElementById('guestNameInput');
+      const dropdown = document.getElementById('searchDropdown');
+      const clearBtn = document.getElementById('btnClearInput');
+
+      input.addEventListener('input', () => {
+        const q = input.value.trim().toLowerCase();
+        clearBtn.classList.toggle('hidden', q.length === 0);
+
+        if (!q) {
+          dropdown.classList.add('hidden');
+          return;
+        }
+
+        const matched = GUESTS.filter(g =>
+          g.name.toLowerCase().includes(q) ||
+          g.org.toLowerCase().includes(q) ||
+          g.table.toLowerCase() === q ||
+          String(g.id) === q
+        ).slice(0, 15);
+
+        if (matched.length === 0) {
+          dropdown.innerHTML = `<div class="p-4 text-center text-sm font-bold text-gray-300">查無「${escapeHtml(input.value)}」，請確認姓名或輸入部分關鍵字</div>`;
+        } else {
+          dropdown.innerHTML = matched.map(g => `
+            <button type="button" onclick="selectFromDropdown(${g.id})" class="w-full px-4 py-3 flex items-center justify-between hover:bg-obsidian-800 text-left transition">
+              <div class="pr-3">
+                <div class="flex items-center gap-2">
+                  <span class="font-black text-white text-base">${escapeHtml(g.name)}</span>
+                  ${checkInMap[g.id] ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-emerald-500 text-black">已簽到</span>` : ''}
+                  ${g.note ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-amber-400 text-black">${escapeHtml(g.note)}</span>` : ''}
+                </div>
+                <p class="text-xs font-bold text-gold-300 mt-0.5">${escapeHtml(g.org)}</p>
+              </div>
+              <span class="px-3 py-1.5 rounded-xl bg-gold-500 text-black font-black text-sm shrink-0">
+                ${escapeHtml(g.table)} 桌
+              </span>
+            </button>
+          `).join('');
+        }
+        dropdown.classList.remove('hidden');
+      });
+
+      form.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const raw = input.value.trim();
+        if (!raw) {
+          showToast('請先輸入您的姓名再進行簽到');
+          input.focus();
+          return;
+        }
+
+        const q = raw.toLowerCase();
+        // 優先完全匹配姓名，其次包含匹配
+        const exact = GUESTS.find(g => g.name.toLowerCase() === q || g.name.split(' ')[0].toLowerCase() === q);
+        const partial = GUESTS.find(g => g.name.toLowerCase().includes(q) || g.org.toLowerCase().includes(q));
+        const target = exact || partial;
+
+        if (target) {
+          dropdown.classList.add('hidden');
+          input.value = target.name;
+          completeGuestCheckIn(target, true);
+        } else {
+          showToast(`查無「${raw}」的貴賓資料，請確認姓名是否正確`);
+        }
+      });
+
+      clearBtn.addEventListener('click', () => {
+        input.value = '';
+        clearBtn.classList.add('hidden');
+        dropdown.classList.add('hidden');
+        input.focus();
+      });
+
+      document.addEventListener('click', (e) => {
+        if (!input.contains(e.target) && !dropdown.contains(e.target)) {
+          dropdown.classList.add('hidden');
+        }
+      });
+    }
+
+    window.selectFromDropdown = function(id) {
+      const guest = GUESTS.find(g => g.id === id);
+      if (guest) {
+        document.getElementById('guestNameInput').value = guest.name;
+        document.getElementById('searchDropdown').classList.add('hidden');
+        completeGuestCheckIn(guest, true);
+      }
+    };
+
+    window.quickCheckInByName = function(nameStr) {
+      const guest = GUESTS.find(g => g.name.includes(nameStr));
+      if (guest) {
+        document.getElementById('guestNameInput').value = guest.name;
+        document.getElementById('btnClearInput').classList.remove('hidden');
+        completeGuestCheckIn(guest, true);
+      }
+    };
+
+    // =========================================================================
+    // 7. 貴賓即時簽到表渲染與匯出 CSV
+    // =========================================================================
+    function renderCheckInSheetTable() {
+      const tbody = document.getElementById('checkinTableBody');
+      const q = (document.getElementById('sheetSearchInput').value || '').trim().toLowerCase();
+
+      const filtered = GUESTS.filter(g => {
+        const isChecked = Boolean(checkInMap[g.id]);
+        if (sheetFilterMode === 'checked' && !isChecked) return false;
+        if (sheetFilterMode === 'pending' && isChecked) return false;
+        if (!q) return true;
+        return (
+          g.name.toLowerCase().includes(q) ||
+          g.org.toLowerCase().includes(q) ||
+          g.table.toLowerCase().includes(q) ||
+          String(g.id) === q
+        );
+      });
+
+      tbody.innerHTML = filtered.map(g => {
+        const time = checkInMap[g.id];
+        return `
+          <tr class="hover:bg-obsidian-800/70 transition">
+            <td class="py-3 px-4 text-gold-400 font-mono">#${g.id}</td>
+            <td class="py-3 px-3">
+              <span class="px-2.5 py-1 rounded-lg bg-gold-500 text-black font-black text-xs">${escapeHtml(g.table)}</span>
+            </td>
+            <td class="py-3 px-3 text-white font-black">
+              ${escapeHtml(g.name)}
+              ${g.note ? `<span class="ml-1 px-1.5 py-0.5 rounded bg-amber-400 text-black text-[10px] font-black">${escapeHtml(g.note)}</span>` : ''}
+            </td>
+            <td class="py-3 px-3 text-gray-300 hidden sm:table-cell">${escapeHtml(g.org)}</td>
+            <td class="py-3 px-3">
+              ${time
+                ? `<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/40 text-xs font-black">✓ ${time}</span>`
+                : `<span class="inline-flex items-center px-2.5 py-1 rounded-full bg-white/10 text-gray-400 text-xs font-bold">尚未報到</span>`
+              }
+            </td>
+            <td class="py-3 px-4 text-right space-x-1.5">
+              <button onclick="checkInAndNavigateFromSheet(${g.id})" class="px-2.5 py-1.5 rounded-lg bg-red-600 hover:bg-red-500 text-white text-xs font-black transition">
+                ${time ? '導航' : '簽到並導航'}
+              </button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    window.setSheetFilter = function(mode) {
+      sheetFilterMode = mode;
+      ['all', 'checked', 'pending'].forEach(m => {
+        const btn = document.getElementById(`filter${m.charAt(0).toUpperCase() + m.slice(1)}Btn`);
+        if (btn) {
+          btn.className = m === mode
+            ? 'px-3 py-2 rounded-xl text-xs font-black bg-gold-500 text-black'
+            : 'px-3 py-2 rounded-xl text-xs font-bold bg-obsidian-800 text-gray-300 border border-white/10';
+        }
+      });
+      renderCheckInSheetTable();
+    };
+
+    window.checkInAndNavigateFromSheet = function(id) {
+      const guest = GUESTS.find(g => g.id === id);
+      if (guest) {
+        closeModal('checkinSheetModal');
+        document.getElementById('guestNameInput').value = guest.name;
+        completeGuestCheckIn(guest, true);
+      }
+    };
+
+    function exportCheckInCsv() {
+      const headers = ['編號', '桌號', '單位職稱', '貴賓姓名', '餐點備註', '簽到狀態', '簽到時間'];
+      const rows = GUESTS.map(g => [
+        g.id,
+        g.table,
+        `"${g.org.replace(/"/g, '""')}"`,
+        `"${g.name.replace(/"/g, '""')}"`,
+        g.note || '',
+        checkInMap[g.id] ? '已簽到' : '未簽到',
+        checkInMap[g.id] || ''
+      ].join(','));
+
+      const csvContent = '\uFEFF' + [headers.join(','), ...rows].join('\n');
+      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `貴賓簽到表_${new Date().toISOString().slice(0, 10)}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('已匯出最新貴賓簽到表 CSV');
+    }
+
+    // =========================================================================
+    // 8. 桌次名單 / QR Code / 掃碼模擬視窗控制
+    // =========================================================================
+    function openTableDetailModal(tableId) {
+      const guests = GUESTS_BY_TABLE[tableId] || [];
+      document.getElementById('modalTableBadge').textContent = tableId;
+      document.getElementById('modalTableTitle').textContent = `${tableId} 桌 · 席次貴賓名單`;
+      document.getElementById('modalTableSubtitle').textContent = `共 ${guests.length} 位貴賓`;
+
+      const listEl = document.getElementById('modalTableGuestList');
+      listEl.innerHTML = guests.map(g => `
+        <div onclick="checkInAndNavigateFromSheet(${g.id}); closeModal('tableModal');" class="p-3.5 rounded-2xl bg-black border border-gold-400/35 hover:border-gold-300 flex items-center justify-between cursor-pointer transition">
+          <div>
+            <div class="flex items-center gap-2">
+              <span class="font-black text-white text-base">${escapeHtml(g.name)}</span>
+              ${checkInMap[g.id] ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-emerald-500 text-black">已簽到</span>` : ''}
+              ${g.note ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-amber-400 text-black">🌿 ${escapeHtml(g.note)}</span>` : ''}
+            </div>
+            <p class="text-xs font-bold text-gold-300 mt-1">${escapeHtml(g.org)}</p>
+          </div>
+          <span class="text-xs text-red-400 font-black shrink-0">簽到導航 →</span>
+        </div>
+      `).join('');
+
+      document.getElementById('btnNavigateToModalTable').onclick = () => {
+        highlightTableOnMap(tableId);
+        closeModal('tableModal');
+      };
+
+      document.getElementById('tableModal').classList.remove('hidden');
+    }
+
+    function openGuestQrModal(guest) {
+      if (!guest) return;
+      document.getElementById('qrGuestOrg').textContent = guest.org;
+      document.getElementById('qrGuestName').textContent = guest.name;
+      document.getElementById('qrGuestTableTag').textContent = `專屬桌次：${guest.table} 桌 (編號 #${guest.id})`;
+
+      const isHttp = window.location.protocol.startsWith('http');
+      const baseUrl = isHttp ? window.location.href.split('?')[0] : 'https://banquet-vip.example.com/checkin';
+      const qrLink = `${baseUrl}?id=${guest.id}`;
+
+      const container = document.getElementById('qrcodeContainer');
+      container.innerHTML = '';
+      new QRCode(container, {
+        text: qrLink,
+        width: 180,
+        height: 180,
+        colorDark: '#050505',
+        colorLight: '#FFFFFF',
+        correctLevel: QRCode.CorrectLevel.H
+      });
+
+      document.getElementById('btnDownloadQr').onclick = () => {
+        const canvas = container.querySelector('canvas');
+        if (canvas) {
+          const link = document.createElement('a');
+          link.download = `VIP_QR_${guest.table}_${guest.name}.png`;
+          link.href = canvas.toDataURL('image/png');
+          link.click();
+          showToast('已下載專屬 QR Code 圖檔');
+        }
+      };
+
+      document.getElementById('btnCopyQrLink').onclick = () => {
+        copyTextFallback(qrLink);
+        showToast('已複製貴賓專屬報到連結');
+      };
+
+      document.getElementById('qrModal').classList.remove('hidden');
+    }
+
+    window.triggerScanFocusInput = function() {
+      closeModal('scannerModal');
+      const input = document.getElementById('guestNameInput');
+      input.value = '';
+      input.focus();
+      showToast('掃碼成功！請輸入您的姓名完成簽到');
+    };
+
+    window.simulateScanDirect = function(id) {
+      closeModal('scannerModal');
+      const guest = GUESTS.find(g => g.id === id);
+      if (guest) {
+        document.getElementById('guestNameInput').value = guest.name;
+        completeGuestCheckIn(guest, true);
+      }
+    };
+
+    window.closeModal = function(modalId) {
+      document.getElementById(modalId).classList.add('hidden');
+    };
+
+    // =========================================================================
+    // 9. 地圖縮放與拖曳互動 (ViewBox: 1560 x 720)
+    // =========================================================================
+    function applyMapTransform(scale, tx, ty, smooth = false) {
+      const clampedScale = Math.min(2.5, Math.max(0.8, scale));
+      viewState = { scale: clampedScale, tx, ty };
+      const world = document.getElementById('worldGroup');
+      world.style.transition = smooth ? 'transform 0.45s cubic-bezier(0.22, 1, 0.36, 1)' : 'none';
+      world.setAttribute('transform', `translate(${tx.toFixed(1)}, ${ty.toFixed(1)}) scale(${clampedScale.toFixed(3)})`);
+    }
+
+    function initMapInteractions() {
+      const viewport = document.getElementById('mapViewport');
+      const svg = document.getElementById('banquetSvg');
+
+      viewport.addEventListener('mousedown', (e) => {
+        if (e.target.closest('.table-node')) return;
+        isPanning = true;
+        panStart = { x: e.clientX, y: e.clientY };
+      });
+
+      window.addEventListener('mousemove', (e) => {
+        if (!isPanning) return;
+        const rect = svg.getBoundingClientRect();
+        const dx = (e.clientX - panStart.x) * (1560 / rect.width);
+        const dy = (e.clientY - panStart.y) * (720 / rect.height);
+        panStart = { x: e.clientX, y: e.clientY };
+        applyMapTransform(viewState.scale, viewState.tx + dx, viewState.ty + dy, false);
+      });
+
+      window.addEventListener('mouseup', () => { isPanning = false; });
+
+      viewport.addEventListener('wheel', (e) => {
+        e.preventDefault();
+        const factor = e.deltaY < 0 ? 1.15 : 0.87;
+        const newScale = Math.min(2.5, Math.max(0.8, viewState.scale * factor));
+        const cx = 780, cy = 360;
+        const newTx = cx - (cx - viewState.tx) * (newScale / viewState.scale);
+        const newTy = cy - (cy - viewState.ty) * (newScale / viewState.scale);
+        applyMapTransform(newScale, newTx, newTy, false);
+      }, { passive: false });
+
+      let lastDist = 0;
+      viewport.addEventListener('touchstart', (e) => {
+        if (e.touches.length === 1) {
+          isPanning = true;
+          panStart = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+        } else if (e.touches.length === 2) {
+          isPanning = false;
+          lastDist = Math.hypot(
+            e.touches[0].clientX - e.touches[1].clientX,
+            e.touches[0].clientY - e.touches[1].clientY
+          );
+        }
+      }, { passive: true });
+
+      viewport.addEventListener('touchmove', (e) => {
+        e.preventDefault();
+        const rect = svg.getBoundingClientRect();
+        if (e.touches.length === 1 && isPanning) {
+          const dx = (e.touches[0].clientX - panStart.x) * (1560 / rect.width);
+          const dy = (e.touches[0].clientY - panStart.y) * (720 / rect.height);
+          panStart = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+          applyMapTransform(viewState.scale, viewState.tx + dx, viewState.ty + dy, false);
+        } else if (e.touches.length === 2 && lastDist > 0) {
+          const dist = Math.hypot(
+            e.touches[0].clientX - e.touches[1].clientX,
+            e.touches[0].clientY - e.touches[1].clientY
+          );
+          const newScale = Math.min(2.5, Math.max(0.8, viewState.scale * (dist / lastDist)));
+          lastDist = dist;
+          const cx = 780, cy = 360;
+          const newTx = cx - (cx - viewState.tx) * (newScale / viewState.scale);
+          const newTy = cy - (cy - viewState.ty) * (newScale / viewState.scale);
+          applyMapTransform(newScale, newTx, newTy, false);
+        }
+      }, { passive: false });
+
+      viewport.addEventListener('touchend', () => {
+        isPanning = false;
+        lastDist = 0;
+      });
+
+      document.getElementById('btnZoomIn').addEventListener('click', () => {
+        const ns = Math.min(2.5, viewState.scale * 1.22);
+        applyMapTransform(ns, 780 - (780 - viewState.tx) * (ns / viewState.scale), 360 - (360 - viewState.ty) * (ns / viewState.scale), true);
+      });
+      document.getElementById('btnZoomOut').addEventListener('click', () => {
+        const ns = Math.max(0.8, viewState.scale * 0.82);
+        applyMapTransform(ns, 780 - (780 - viewState.tx) * (ns / viewState.scale), 360 - (360 - viewState.ty) * (ns / viewState.scale), true);
+      });
+      document.getElementById('btnZoomReset').addEventListener('click', () => applyMapTransform(1, 0, 0, true));
+    }
+
+    // =========================================================================
+    // 10. 工具函式與初始化啟動
+    // =========================================================================
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function copyTextFallback(text) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand('copy'); } catch (e) {}
+      document.body.removeChild(ta);
+    }
+
+    function showToast(msg) {
+      const toast = document.getElementById('toastNotice');
+      toast.textContent = msg;
+      toast.classList.remove('hidden');
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => toast.classList.add('hidden'), 3000);
+    }
+
+    function handleInitialUrlParams() {
+      const params = new URLSearchParams(window.location.search);
+      const idParam = params.get('id');
+      const nameParam = params.get('name');
+
+      if (idParam) {
+        const g = GUESTS.find(item => item.id === parseInt(idParam, 10));
+        if (g) {
+          document.getElementById('guestNameInput').value = g.name;
+          completeGuestCheckIn(g, true);
+          return;
+        }
+      }
+      if (nameParam) {
+        const g = GUESTS.find(item => item.name.includes(nameParam.trim()));
+        if (g) {
+          document.getElementById('guestNameInput').value = g.name;
+          completeGuestCheckIn(g, true);
+          return;
+        }
+      }
+
+      // 預設展示 #52 張明文 局長之紅色動態導航示範 (不預先計入簽到數，待輸入姓名後正式簽到)
+      const demoGuest = GUESTS.find(g => g.id === 52);
+      if (demoGuest) {
+        currentSelectedGuest = demoGuest;
+        currentSelectedTable = demoGuest.table;
+        highlightTableOnMap(demoGuest.table);
+      }
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      renderAllTables();
+      initNameCheckInForm();
+      initMapInteractions();
+      updateCheckInCounters();
+
+      document.getElementById('btnReplayRoute').addEventListener('click', () => {
+        if (currentSelectedTable) {
+          drawAndAnimateRedRoute(currentSelectedTable);
+          showToast('已重播紅色虛線與箭頭動態導航');
+        }
+      });
+
+      document.getElementById('btnShowGuestQr').addEventListener('click', () => {
+        if (currentSelectedGuest) openGuestQrModal(currentSelectedGuest);
+      });
+
+      document.getElementById('btnOpenScanner').addEventListener('click', () => {
+        document.getElementById('scannerModal').classList.remove('hidden');
+      });
+
+      document.getElementById('btnOpenCheckinSheet').addEventListener('click', () => {
+        renderCheckInSheetTable();
+        document.getElementById('checkinSheetModal').classList.remove('hidden');
+      });
+
+      document.getElementById('sheetSearchInput').addEventListener('input', renderCheckInSheetTable);
+      document.getElementById('btnExportCheckinCsv').addEventListener('click', exportCheckInCsv);
+
+      handleInitialUrlParams();
+    });
+  </script>
+</body>
+</html>
