@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>尊榮晚宴 · 貴賓雲端簽到與紅色動態座位導航系統</title>
+  <title>教育事務年終檢討會 簽到暨座位表</title>
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- Google Fonts: Zen Maru Gothic (圓體) & Noto Sans TC -->
@@ -145,7 +145,7 @@
         </div>
         <div>
           <p class="text-[11px] font-bold tracking-[0.2em] text-gold-400 uppercase">VIP CHECK-IN &amp; SEAT NAVIGATION</p>
-          <h1 class="text-lg sm:text-xl font-black text-white tracking-wide">尊榮貴賓簽到與座位動態導航</h1>
+          <h1 class="text-lg sm:text-xl font-black text-white tracking-wide">教育事務年終檢討會 簽到暨座位表</h1>
         </div>
       </div>
 
@@ -623,8 +623,8 @@
 
       <div class="p-6 space-y-4">
         <div>
-          <p id="qrGuestOrg" class="text-xs font-bold text-gold-400">尊榮晚宴 · 接待處統一報到</p>
-          <h4 id="qrGuestName" class="text-2xl font-black text-white mt-0.5">貴賓掃碼簽到與座位導航</h4>
+          <p id="qrGuestOrg" class="text-xs font-bold text-gold-400">教育事務年終檢討會 · 接待處統一報到</p>
+          <h4 id="qrGuestName" class="text-2xl font-black text-white mt-0.5">教育事務年終檢討會 簽到暨座位表</h4>
           <span id="qrGuestTableTag" class="inline-block mt-1.5 px-3 py-1 rounded-full text-xs font-black bg-gold-500 text-black">
             掃碼後輸入姓名即可完成簽到
           </span>
@@ -1653,8 +1653,8 @@
       const qrLink = isHttp ? window.location.href.split('?')[0] : 'https://你的活動網址.netlify.app';
 
       document.getElementById('qrModalHeaderTitle').textContent = '會場門口統一簽到立牌 QR Code';
-      document.getElementById('qrGuestOrg').textContent = '尊榮晚宴 · 接待處大門口統一立牌';
-      document.getElementById('qrGuestName').textContent = '貴賓掃碼簽到與座位導航';
+      document.getElementById('qrGuestOrg').textContent = '教育事務年終檢討會 · 接待處大門口統一立牌';
+      document.getElementById('qrGuestName').textContent = '教育事務年終檢討會 簽到暨座位表';
       document.getElementById('qrGuestTableTag').textContent = '全體貴賓掃描此碼 → 輸入姓名即可簽到導航';
       document.getElementById('qrUrlPreview').textContent = qrLink;
 
@@ -1672,12 +1672,13 @@
       document.getElementById('btnDownloadQr').onclick = () => {
         const canvas = container.querySelector('canvas');
         if (canvas) {
-          const link = document.createElement('a');
-          link.download = '會場入口統一簽到立牌_QRCode.png';
-          link.href = canvas.toDataURL('image/png');
-          link.click();
-          showToast('已下載會場入口立牌 QR Code 圖檔');
-        }
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `教育事務年終檢討會_簽到表_${new Date().toISOString().slice(0, 10)}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('已匯出最新貴賓簽到表 CSV');
+    }
       };
 
       document.getElementById('btnCopyQrLink').onclick = () => {
